@@ -76,7 +76,7 @@ export default function Landing() {
   return (
     <div className="lp fl">
       <nav className="lp-nav">
-        <div className="logo"><ClapIcon />fable<b>fest</b></div>
+        <div className="logo"><ClapIcon /><span>Fable<b>Fest</b></span></div>
         <span className="sp" />
         <a href="#reel">The reel</a><a href="#acts">Four acts</a><a href="#chair">Director's chair</a>
         <div className="lp-proj">
@@ -197,7 +197,7 @@ export default function Landing() {
 
       <footer className="fl-credits">
         <div className="roll"><span>Directed by you</span><span>Written by you and your agent</span><span>Cast: your characters</span><span>Music: your track, or a new one</span><span>Produced on your own API key</span></div>
-        <div className="end">fablefest · script → images → videos → stitch</div>
+        <div className="end">FableFest · script → images → videos → stitch</div>
       </footer>
       {importing && <ImportDialog onClose={() => setImporting(false)} onDone={(id) => nav(`/studio/${id}`)} />}
     </div>
