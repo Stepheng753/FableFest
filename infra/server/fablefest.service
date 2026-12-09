@@ -1,0 +1,14 @@
+[Unit]
+Description=FableFest API (FastAPI / uvicorn)
+After=network.target
+
+[Service]
+User=flash-server
+WorkingDirectory=/home/flash-server/Development/FableFest/backend
+ExecStart=/home/flash-server/Development/FableFest/backend/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

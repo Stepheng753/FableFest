@@ -1,0 +1,7 @@
+{
+  "domain": "fablefest.stepheng753.com",
+  "server_user": "flash-server",
+  "server_path": "/home/flash-server/Development/FableFest",
+  "service_name": "fablefest",
+  "backend_port": 8000
+}

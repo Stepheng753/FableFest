@@ -1,0 +1,10 @@
+{
+  "provider": "gemini",
+  "api_key": "YOUR_GEMINI_API_KEY",
+  "model": "gemini-2.5-flash",
+  "base_url": "",
+  "image_model": "gemini-nano-banana-3",
+  "video_model": "gemini-omni-1.2-flash",
+  "music_model": "lyria-3-clip-preview",
+  "video_resolution": "720p"
+}

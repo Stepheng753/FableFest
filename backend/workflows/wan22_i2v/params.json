@@ -1,0 +1,17 @@
+{
+  "name": "Image to Video (Wan2.2)",
+  "api_file": "video_wan2_2_14B_i2v.json",
+  "ui_file": "video_wan2_2_14B_i2v__1_.json",
+  "output_prefix": "video/Wan2.2_i2v",
+  "params": {
+    "start_image": {"path": "97.inputs.image", "type": "image", "label": "Start image", "upload": true},
+    "prompt": {"path": "129:93.inputs.text", "type": "text", "label": "Prompt", "default": "The white dragon warrior stands still, eyes full of determination and strength. The camera slowly moves closer or circles around the warrior."},
+    "negative_prompt": {"path": "129:89.inputs.text", "type": "text", "label": "Negative prompt", "keep_default": true},
+    "width": {"path": "129:98.inputs.width", "type": "int", "label": "Width", "default": 640},
+    "height": {"path": "129:98.inputs.height", "type": "int", "label": "Height", "default": 640},
+    "duration_seconds": {"path": "129:161.inputs.value", "type": "float", "label": "Duration (s)", "default": 5},
+    "fps": {"path": "129:162.inputs.value", "type": "float", "label": "FPS", "default": 16},
+    "seed": {"path": "129:86.inputs.noise_seed", "type": "seed", "label": "Seed", "randomize": true},
+    "turbo": {"path": "129:131.inputs.value", "type": "bool", "label": "Turbo (4-step LoRA)", "default": true}
+  }
+}

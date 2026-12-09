@@ -1,0 +1,9 @@
+config/*.json
+.run/
+backend/data/
+backend/.venv/
+__pycache__/
+node_modules/
+frontend/dist/
+tmp/
+.DS_Store

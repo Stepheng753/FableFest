@@ -1,0 +1,73 @@
+name: Deploy FableFest to home server
+
+# Source of truth for the deploy workflow. GitHub only runs workflows from
+# .github/workflows/, which holds a copy of this file (kept in sync by scripts/sync-infra.sh).
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Backend tests
+        run: |
+          cd backend
+          pip install -r requirements.txt
+          python -m pytest -q tests
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Frontend build
+        run: |
+          cd frontend
+          npm ci
+          npm run build
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@v3
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:github-deployer
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_IP }}
+          username: flash-server
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            set -e
+            cd /home/flash-server/Development/FableFest
+            echo "Pulling latest code..."
+            git pull origin main
+
+            echo "Installing backend dependencies..."
+            [ -d backend/.venv ] || python3 -m venv backend/.venv
+            backend/.venv/bin/pip install --upgrade pip
+            backend/.venv/bin/pip install -r backend/requirements.txt
+
+            echo "Building frontend..."
+            (cd frontend && npm ci && npm run build)
+
+            echo "Restarting service..."
+            sudo systemctl restart fablefest.service
+            sudo systemctl reload nginx
+
+            echo "Verifying health..."
+            sleep 3
+            if systemctl is-active --quiet fablefest.service && curl -fsS http://127.0.0.1:8000/api/health >/dev/null; then
+              echo "SUCCESS: fablefest.service is active and healthy."
+            else
+              echo "ERROR: fablefest.service failed to restart!" >&2
+              systemctl status fablefest.service --no-pager || true
+              exit 1
+            fi

@@ -1,0 +1,13 @@
+{
+  "base_url": "https://cloud.comfy.org",
+  "api_key": "YOUR_COMFY_CLOUD_API_KEY",
+  "auth_header": "X-API-Key",
+  "paths": {
+    "submit": "/api/prompt",
+    "status": "/api/job/{id}/status",
+    "history": "/api/history_v2/{id}",
+    "upload": "/api/upload/image",
+    "view": "/api/view"
+  },
+  "comfy_org_api_key": ""
+}
