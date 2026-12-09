@@ -47,6 +47,16 @@ jobs:
           script: |
             set -e
             cd /home/flash-server/Development/FableFest
+
+            # a deploy over SSH does not load your shell profile, so pick up the newer Node the same way an interactive login does
+            export NVM_DIR="$HOME/.nvm"
+            [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh" && (nvm use 22 >/dev/null 2>&1 || nvm use default >/dev/null 2>&1) || true
+            echo "Node: $(node -v)"
+            if [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then
+              echo "ERROR: the frontend needs Node 20.19+ or 22, but this shell has $(node -v). Install Node 22 (e.g. nvm install 22) as flash-server." >&2
+              exit 1
+            fi
+
             echo "Pulling latest code..."
             git pull origin main
 
