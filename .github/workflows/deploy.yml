@@ -73,7 +73,10 @@ jobs:
             sudo systemctl reload nginx
 
             echo "Verifying health..."
-            sleep 3
+            for i in $(seq 1 20); do   # the API takes a few seconds to import and start; wait up to ~40s
+              curl -fsS http://127.0.0.1:8000/api/health >/dev/null 2>&1 && break
+              sleep 2
+            done
             if systemctl is-active --quiet fablefest.service && curl -fsS http://127.0.0.1:8000/api/health >/dev/null; then
               echo "SUCCESS: fablefest.service is active and healthy."
             else
