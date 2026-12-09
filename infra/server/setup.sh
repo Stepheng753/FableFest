@@ -7,8 +7,9 @@ python3 -m venv backend/.venv
 backend/.venv/bin/pip install -r backend/requirements.txt
 (cd frontend && npm ci && npm run build)
 sudo cp infra/server/fablefest.service /etc/systemd/system/fablefest.service
-sudo cp infra/server/nginx-fablefest.conf /etc/nginx/sites-available/fablefest
-sudo ln -sf /etc/nginx/sites-available/fablefest /etc/nginx/sites-enabled/fablefest
+sudo cp infra/server/nginx-fablefest.conf /etc/nginx/sites-available/fablefest.stepheng753.com   # named after the domain, like the other sites
+sudo ln -sf /etc/nginx/sites-available/fablefest.stepheng753.com /etc/nginx/sites-enabled/fablefest.stepheng753.com
+[ -d "$HOME/Services/Nginx" ] && ln -sf /etc/nginx/sites-available/fablefest.stepheng753.com "$HOME/Services/Nginx/fablefest_nginx_conf.so"
 sudo systemctl daemon-reload
 sudo systemctl enable --now fablefest.service
 sudo nginx -t && sudo systemctl reload nginx
