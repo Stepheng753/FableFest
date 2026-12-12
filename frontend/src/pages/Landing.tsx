@@ -48,11 +48,11 @@ export default function Landing() {
   const [tc, setTc] = useState(0)
   const started = useRef(false)
 
-  const loadProjects = () => api.projects().then((p) => { setRecent(p); setAuthed(true) }).catch(() => setErr('Backend not reachable. Run ./system.sh --start'))
+  const loadProjects = () => api.projects().then((p) => { setRecent(p); setAuthed(true) }).catch(() => setErr('Backend not reachable. Run ./scripts/system.sh --start'))
   useEffect(() => {
     if (started.current) return
     started.current = true
-    api.authStatus().then((s) => { setAuthed(s.authed); if (s.authed) loadProjects() }).catch(() => setErr('Backend not reachable. Run ./system.sh --start'))
+    api.authStatus().then((s) => { setAuthed(s.authed); if (s.authed) loadProjects() }).catch(() => setErr('Backend not reachable. Run ./scripts/system.sh --start'))
   }, [])
   // the pipeline lights up stage by stage on a loop; the timecode in the hero ticks like a camera
   useEffect(() => { const t = setInterval(() => setLit((x) => (x + 1) % 5), 1400); return () => clearInterval(t) }, [])

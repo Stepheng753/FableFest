@@ -3,7 +3,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-RUN="$ROOT/.run"
+RUN="$ROOT/tmp/run"
 CONFIG="$ROOT/config/app.json"
 
 usage() {
@@ -15,7 +15,7 @@ Usage: system.sh <flag>
   --restart   Stop, then start
   --help      Show this help
 
-PIDs and logs live in .run/ (backend.pid, frontend.pid, backend.log, frontend.log).
+PIDs and logs live in tmp/run/ (backend.pid, frontend.pid, backend.log, frontend.log).
 Requires config/app.json (copy from config/credential_examples/app.example.json).
 EOF
 }
@@ -50,8 +50,8 @@ start_one() {
   # pidfile holds the real process (and its process group id), which --stop can kill reliably.
   ( cd "$dir" && setsid bash -c 'echo $$ >"$1"; shift; exec "$@"' _ "$pidf" "$@" >"$RUN/$name.log" 2>&1 </dev/null & )
   for _ in $(seq 1 20); do [[ -s "$pidf" ]] && break; sleep 0.1; done
-  [[ -s "$pidf" ]] || die "$name failed to start; see .run/$name.log"
-  echo "started $name (pid $(cat "$pidf")), log: .run/$name.log"
+  [[ -s "$pidf" ]] || die "$name failed to start; see tmp/run/$name.log"
+  echo "started $name (pid $(cat "$pidf")), log: tmp/run/$name.log"
 }
 
 do_start() {

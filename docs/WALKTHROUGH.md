@@ -7,7 +7,7 @@ Cost for the run below: about $0.88 on a Google key with billing enabled (see th
 1. Google key on a **paid tier** (image, video and music are not available on the free tier). Put it in `config/llm.json`:
    `provider: gemini`, `api_key`, `model: gemini-3.8-flash`, `image_model: gemini-nano-banana-3`, `video_model: gemini-omni-1.2-flash`, `music_model: lyria-3-clip-preview`, `video_resolution: 720p` (use `360p` to test at about a third of the cost).
 2. Optional spending cap: `config/pricing.json` -> `{ "budget_usd": 5 }`. Paid calls are refused once a project's estimated spend reaches it.
-3. `./system.sh --start`, open http://127.0.0.1:5173.
+3. `./scripts/system.sh --start`, open http://127.0.0.1:5173.
 
 ## 1. Project and memory
 Landing page -> **Create your own workflow**, name it. Open **Project memory** and paste the style, the exact look of both bears, the setting, the 3 story beats, the tone and the music mood. The agent reads it on every message.

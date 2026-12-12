@@ -1,5 +1,4 @@
 config/*.json
-.run/
 backend/data/
 backend/.venv/
 __pycache__/
