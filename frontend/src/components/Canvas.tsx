@@ -13,7 +13,7 @@ const nodeTypes = { comfy: ComfyNode }
 const edgeTypes = { link: LinkEdge }
 
 function Inner() {
-  const { project, graph, setGraph, subgraphPath, setSubgraph, warnings, run, startRun, approveRun, cancelRun, runOpts, setRunOpts, undo, redo, canUndo, canRedo } = useStudio()
+  const { project, graph, setGraph, subgraphPath, setSubgraph, warnings, run, startRun, approveRun, cancelRun, runOpts, setRunOpts, undo, redo, canUndo, canRedo, locked } = useStudio()
   const [focusId, setFocusId] = useState<string | null>(null)
   const [focusOn, setFocusOn] = useState(false)
   const [panel, setPanel] = useState<'add' | 'warn' | null>(null)
@@ -206,7 +206,7 @@ function Inner() {
   return (
     <div className="rf-wrap">
       <ReactFlow nodes={shownNodes} edges={shownEdges} onNodeClick={(_, n) => setFocusId(n.id)} onPaneClick={() => setFocusId(null)} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect}
-        onNodeDragStart={() => { dragging.current = true }} onNodeDragStop={(e, n) => { dragging.current = false; onDragStop(e, n) }} fitView fitViewOptions={{ padding: 0.15 }} selectionOnDrag panOnDrag={[1, 2]} selectionMode={SelectionMode.Partial} multiSelectionKeyCode={['Control', 'Meta', 'Shift']} minZoom={0.08} maxZoom={2} colorMode="dark" deleteKeyCode={['Backspace', 'Delete']}
+        onNodeDragStart={() => { dragging.current = true }} onNodeDragStop={(e, n) => { dragging.current = false; onDragStop(e, n) }} fitView fitViewOptions={{ padding: 0.15 }} selectionOnDrag panOnDrag={[1, 2]} selectionMode={SelectionMode.Partial} multiSelectionKeyCode={['Control', 'Meta', 'Shift']} minZoom={0.08} maxZoom={2} colorMode="dark" deleteKeyCode={locked ? null : ['Backspace', 'Delete']} nodesConnectable={!locked}
         proOptions={{ hideAttribution: true }}>
         <Background variant={BackgroundVariant.Dots} gap={22} size={1.2} color="#2c2d30" />
         <Controls position="bottom-left" showInteractive={false} />
@@ -223,11 +223,11 @@ function Inner() {
         <button className="pill icon-pill" onClick={redo} disabled={!canRedo} title="Redo (Ctrl/Cmd+Shift+Z)" aria-label="Redo"><RedoIcon /></button>
         <button className={'pill icon-pill' + (focusOn ? ' on' : '')} onClick={() => { setFocusOn(!focusOn); setFocusId(null) }} title={focusOn ? 'Focus mode is on: click a node to fade everything it is not connected to (click to turn off)' : 'Focus mode is off (click to turn on)'} aria-label="Focus mode"><FocusIcon /></button>
         <button className="pill icon-pill" onClick={tidyUp} title="Tidy up: arrange nodes into clean left-to-right columns" aria-label="Tidy up"><TidyIcon /></button>
-        {!sg && <button className={'pill icon-pill' + (panel === 'add' ? ' on' : '')} onClick={() => setPanel(panel === 'add' ? null : 'add')} title="Add a node" aria-label="Add node"><AddIcon /></button>}
-        {rfNodes.filter((n) => n.selected).length > 1 && <button className="pill danger-pill" onClick={() => rf.deleteElements({ nodes: rfNodes.filter((n) => n.selected).map((n) => ({ id: n.id })) })} title="Delete every selected node (or press Delete)">Delete {rfNodes.filter((n) => n.selected).length} selected</button>}
+        {!sg && !locked && <button className={'pill icon-pill' + (panel === 'add' ? ' on' : '')} onClick={() => setPanel(panel === 'add' ? null : 'add')} title="Add a node" aria-label="Add node"><AddIcon /></button>}
+        {!locked && rfNodes.filter((n) => n.selected).length > 1 && <button className="pill danger-pill" onClick={() => rf.deleteElements({ nodes: rfNodes.filter((n) => n.selected).map((n) => ({ id: n.id })) })} title="Delete every selected node (or press Delete)">Delete {rfNodes.filter((n) => n.selected).length} selected</button>}
         {warnings.length > 0 && <button className="pill" onClick={() => setPanel(panel === 'warn' ? null : 'warn')}>⚠ {warnings.filter((w) => w.level === 'warn').length || warnings.length} notice(s)</button>}
       </div>
-      <div className="runbar">
+      {!locked && <div className="runbar">
         <div className="run-wrap">
           {running
             ? <button className="run-btn stop" onClick={cancelRun} title="Stop the run. Steps already sent to the AI finish and are billed, but nothing new starts.">■ Stop</button>
@@ -257,7 +257,7 @@ function Inner() {
             </div>
           )}
         </div>
-      </div>
+      </div>}
 
       {panel === 'add' && (
         <div className="panel-float add-panel">

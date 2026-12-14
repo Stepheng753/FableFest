@@ -597,23 +597,40 @@ def test_shared_password_locks_the_api(monkeypatch):
     monkeypatch.setenv("FABLEFEST_PASSWORD", "open-sesame")
     anon = TestClient(app)
     assert anon.get("/api/health").status_code == 200                       # health stays open
-    assert anon.get("/api/projects").status_code == 401                      # everything else is locked
+    assert anon.get("/api/costs").status_code == 401                      # spend is private
     assert anon.get("/api/auth/status").json() == {"authed": False, "configured": True}
     assert anon.post("/api/auth/login", json={"password": "nope"}).status_code == 401
-    assert anon.get("/api/projects").status_code == 401
+    assert anon.get("/api/costs").status_code == 401
     r = anon.post("/api/auth/login", json={"password": "open-sesame"})
     assert r.status_code == 200 and "httponly" in r.headers["set-cookie"].lower()
-    assert anon.get("/api/projects").status_code == 200
+    assert anon.get("/api/costs").status_code == 200
     assert anon.get("/api/auth/status").json()["authed"] is True
     forged = TestClient(app, cookies={auth.COOKIE: "1.deadbeef"})
-    assert forged.get("/api/projects").status_code == 401                    # a made-up cookie does not work
+    assert forged.get("/api/costs").status_code == 401                    # a made-up cookie does not work
     monkeypatch.setenv("FABLEFEST_PASSWORD", "changed")
-    assert anon.get("/api/projects").status_code == 401                      # changing the password signs everyone out
+    assert anon.get("/api/costs").status_code == 401                      # changing the password signs everyone out
     for _ in range(5):
         TestClient(app).post("/api/auth/login", json={"password": "bad"})
     assert TestClient(app).post("/api/auth/login", json={"password": "changed"}).status_code == 429   # lockout after repeated failures
     auth._fails.clear()
     monkeypatch.delenv("FABLEFEST_PASSWORD")
     monkeypatch.setattr(auth, "load_json", lambda n: {})
-    assert TestClient(app).get("/api/projects").status_code == 401           # no password set: closed, not open
+    assert TestClient(app).get("/api/costs").status_code == 401           # no password set: closed, not open
     assert TestClient(app).post("/api/auth/login", json={"password": "x"}).status_code == 503
+
+
+def test_visitors_can_view_projects_but_not_change_them_or_use_ai(monkeypatch):
+    pid = TestClient(app).post("/api/projects", json={"name": "Public"}).json()["id"]
+    monkeypatch.setenv("FABLEFEST_AUTH", "on")
+    monkeypatch.setenv("FABLEFEST_PASSWORD", "open-sesame")
+    anon = TestClient(app)
+    for path in ("", "/assets", "/asset-meta", "/previews", "/memory", "/workflow", "/history", "/runs"):
+        assert anon.get(f"/api/projects/{pid}{path}").status_code == 200, path
+    assert anon.get("/api/projects").status_code == 200
+    for path in ("/chat", "/costs"):
+        assert anon.get(f"/api/projects/{pid}{path}").status_code == 401, path
+    writes = [("POST", ""), ("PATCH", ""), ("DELETE", ""), ("PUT", "/workflow"), ("PUT", "/memory"), ("PUT", "/text"), ("POST", "/assets"), ("DELETE", "/assets?path=x"),
+              ("POST", "/chat"), ("POST", "/runs"), ("POST", "/ai-write"), ("POST", "/ai-image"), ("POST", "/regenerate"), ("POST", "/history"), ("POST", "/stitch")]
+    for method, path in writes:
+        assert anon.request(method, f"/api/projects/{pid}{path}", json={}).status_code == 401, (method, path)
+    assert anon.post("/api/projects", json={}).status_code == 401

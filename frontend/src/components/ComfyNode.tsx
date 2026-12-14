@@ -106,7 +106,7 @@ export default function ComfyNode({ data, selected }: NodeProps) {
       {isNote && n.type === 'ScriptNote' && (n as any).source ? (
         <>
           <div className="md nodrag nowheel"><Md>{n.note ?? ''}</Md></div>
-          <button className="shot-btn nodrag" onClick={() => openAsset((n as any).source)}>✎ Open &amp; edit script</button>
+          <button className="shot-btn view-ok nodrag" onClick={() => openAsset((n as any).source)}>✎ Open script</button>
         </>
       ) : isNote ? <div className="md nodrag nowheel"><Md>{n.note ?? ''}</Md></div> : (
         <>

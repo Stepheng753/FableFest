@@ -1,4 +1,5 @@
 import { unlock } from '../components/AccessGate'
+import ProjectMenu from '../components/ProjectMenu'
 import SaveMark from '../components/SaveMark'
 import HistoryPanel from '../components/HistoryPanel'
 import { useEffect, useRef, useState } from 'react'
@@ -36,7 +37,7 @@ function FolderGrid({ folder, onOpen }: { folder: string; onOpen: (f: AssetFile,
 }
 
 function FilePreview({ file }: { file: AssetFile }) {
-  const { project, meta, graph, refreshAssets, reloadWorkflow, setToast } = useStudio()
+  const { project, meta, graph, refreshAssets, reloadWorkflow, setToast, locked } = useStudio()
   const [editing, setEditing] = useState(false)
   const [buf, setBuf] = useState('')
   const [text, setText] = useState('')
@@ -51,7 +52,7 @@ function FilePreview({ file }: { file: AssetFile }) {
   const shotNode = m?.node != null ? graph.nodes.find((n) => n.id === m.node) : undefined
   const prompt = m?.prompt || (shotNode?.widgets.find((w) => w.name === 'prompt')?.value as string | undefined)
   useEffect(() => setDraft(prompt || ''), [file.path, prompt])
-  const canRegen = !!project && (m?.kind === 'image' || m?.kind === 'music')
+  const canRegen = !!project && !locked && (m?.kind === 'image' || m?.kind === 'music')
   const saveMd = async () => {
     if (!project) return
     try {
@@ -75,7 +76,7 @@ function FilePreview({ file }: { file: AssetFile }) {
         <div className="dim" style={{ marginBottom: 8, display: 'flex', gap: 10, alignItems: 'center' }}>
           <span>{file.path} · {fmtSize(file.size)}</span>
           {isMd && !editing && <button className="pill" style={{ padding: '2px 10px' }} onClick={() => setRaw(!raw)}>{raw ? 'Show rendered' : 'Show raw'}</button>}
-          {isMd && !editing && <button className="pill" style={{ padding: '2px 10px' }} disabled={!text && file.size > 0} onClick={() => { setBuf(text); setEditing(true) }}>✎ Edit</button>}
+          {isMd && !editing && !locked && <button className="pill" style={{ padding: '2px 10px' }} disabled={!text && file.size > 0} onClick={() => { setBuf(text); setEditing(true) }}>✎ Edit</button>}
           {isMd && editing && <><button className="pill white" style={{ padding: '2px 12px' }} onClick={saveMd}>Save</button><button className="pill" style={{ padding: '2px 10px' }} onClick={() => setEditing(false)}>Cancel</button><span className="dim">Ctrl/Cmd+S saves</span></>}
         </div>
         {file.kind === 'image' && <div className="pv-media"><img src={url} alt="" /></div>}
@@ -115,12 +116,13 @@ function FilePreview({ file }: { file: AssetFile }) {
 
 function MemoryDialog({ id, onClose }: { id: string; onClose: () => void }) {
   const [t, setT] = useState('')
+  const locked = useStudio((s) => s.locked)
   useEffect(() => { api.memory(id).then((r) => setT(r.text)) }, [id])
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal"><h2>Project memory</h2><div className="sub">The agent reads this file on every message. Keep style notes, characters and decisions here.</div>
-        <textarea value={t} onChange={(e) => setT(e.target.value)} />
-        <div className="actions"><button className="pill" onClick={onClose}>Close</button><button className="pill white" onClick={async () => { await api.saveMemory(id, t); onClose() }}>Save</button></div>
+        <textarea readOnly={locked} value={t} onChange={(e) => setT(e.target.value)} />
+        <div className="actions"><button className="pill" onClick={onClose}>Close</button>{!locked && <button className="pill white" onClick={async () => { await api.saveMemory(id, t); onClose() }}>Save</button>}</div>
       </div>
     </div>
   )
@@ -129,7 +131,7 @@ function MemoryDialog({ id, onClose }: { id: string; onClose: () => void }) {
 export default function Studio() {
   const { projectId } = useParams()
   const nav = useNavigate()
-  const { project, load, toast, setToast, refreshAssets, reloadWorkflow, costs, openPath, assets, provider, setProvider, providers } = useStudio()
+  const { project, load, toast, setToast, refreshAssets, reloadWorkflow, costs, openPath, assets, provider, setProvider, providers, locked, setLocked } = useStudio()
   const [tab, setTab] = useState<string>('canvas')
   const [files, setFiles] = useState<AssetFile[]>([])   // open file tabs
   const [dlg, setDlg] = useState<'memory' | 'import' | 'cost' | null>(null)
@@ -184,41 +186,53 @@ export default function Studio() {
     if (f) open(f, true)
     useStudio.setState({ openPath: '' })
   }, [openPath])
-  useEffect(() => { if (projectId) unlock().then((ok) => (ok ? load(projectId).catch((e) => setErr(e.message)) : nav('/'))) }, [projectId])
+  useEffect(() => { if (projectId) load(projectId).catch((e) => setErr(e.message)) }, [projectId])
+  useEffect(() => {
+    const lock = () => setLocked(true), open = () => setLocked(false)
+    window.addEventListener('ff-locked', lock); window.addEventListener('ff-unlocked', open)
+    return () => { window.removeEventListener('ff-locked', lock); window.removeEventListener('ff-unlocked', open) }
+  }, [])
   if (err) return <div style={{ padding: 40 }}>Could not open project: {err} <button className="pill" onClick={() => nav('/')}>Home</button></div>
-  if (!project) return <div style={{ padding: 40 }} className="dim">Loading…</div>
+  if (!project || project.id !== projectId) return <div style={{ padding: 40 }} className="dim">Loading…</div>
 
 
   const ALL_FOLDERS = ['Audio', 'Characters', 'Episodes', 'Films', 'Scenes']
   const folderTabs = ALL_FOLDERS.filter((f) => pinned.includes(f))
 
   return (
-    <div className="studio">
+    <div className={'studio' + (locked ? ' locked' : '')}>
       <div className="topbar">
         <button className="icon-btn" onClick={() => nav('/')} title="Home">←</button>
-        <input className="title" value={project.name} onChange={(e) => useStudio.setState({ project: { ...project, name: e.target.value } })} onBlur={(e) => api.patchProject(project.id, { name: e.target.value })} />
-        <SaveMark /><span className="meta">{project.file_count} files · {project.folder_count} folders · {fmtSize(project.total_size)}</span>
+        <ProjectMenu current={project.id} canEdit={!locked} onError={setToast} />
+        <input className="title" readOnly={locked} value={project.name} onChange={(e) => useStudio.setState({ project: { ...project, name: e.target.value } })} onBlur={(e) => !locked && api.patchProject(project.id, { name: e.target.value })} />
+        {!locked && <SaveMark />}<span className="meta">{project.file_count} files · {project.folder_count} folders · {fmtSize(project.total_size)}</span>
         <span className="sp" />
         <select className="sel-sm" value={theme} title="Theme" aria-label="Theme" onChange={(e) => { setThemeState(e.target.value); applyTheme(e.target.value) }}>
           {THEMES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
         </select>
-        <select className="sel-sm" value={provider} onChange={(e) => setProvider(e.target.value)} title="Video model / provider">
+        {!locked && <select className="sel-sm" value={provider} onChange={(e) => setProvider(e.target.value)} title="Video model / provider">
           {providers.map((p) => <option key={p.name} value={p.name}>{p.name === 'gemini' ? 'Gemini · Omni 1.2 Flash' : p.label}{p.available ? '' : ' (unavailable)'}</option>)}
-        </select>
-        <div style={{ position: 'relative' }}>
+        </select>}
+        {!locked && <div style={{ position: 'relative' }}>
           <button className={'pill' + (histOpen ? ' on' : '')} onClick={() => setHistOpen(!histOpen)} title="Saved versions: every run is kept so a new run never overwrites the last one">History</button>
           {histOpen && <HistoryPanel onClose={() => setHistOpen(false)} />}
-        </div>
+        </div>}
         <button className="pill" onClick={() => setDlg('memory')}>Project memory</button>
-        {SHOW_IMPORT && <button className="pill" onClick={() => setDlg('import')}>Import workflow</button>}
-        <button className="icon-btn" title="Delete this project" aria-label="Delete project" onClick={async () => {
+        {SHOW_IMPORT && !locked && <button className="pill" onClick={() => setDlg('import')}>Import workflow</button>}
+        {!locked && <button className="icon-btn" title="Delete this project" aria-label="Delete project" onClick={async () => {
           if (!window.confirm(`Delete “${project.name}” and all of its files? This cannot be undone.`)) return
           try { await api.deleteProject(project.id); nav('/') } catch (e: any) { setToast(e.message) }
         }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg>
-        </button>
-        <button className="credits" style={{ background: 'none', color: 'inherit', cursor: 'pointer' }} title="Estimated API spend for this project. Click for the per-layer breakdown." onClick={() => setDlg('cost')}>
-          💲 {costs ? (costs.total_usd < 0.1 ? costs.total_usd.toFixed(3) : costs.total_usd.toFixed(2)) : '0.00'}{costs?.budget_usd != null ? ` / ${costs.budget_usd.toFixed(2)}` : ''}</button>
+        </button>}
+        {locked ? <button className="pill accent unlock-btn" onClick={async () => { if (await unlock()) setLocked(false) }} title="Enter the password to edit and use the AI tools">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg> Unlock</button>
+        : <button className="credits" style={{ background: 'none', color: 'inherit', cursor: 'pointer' }} title="Estimated API spend for this project. Click for the per-layer breakdown." onClick={() => setDlg('cost')}>
+          💲 {costs ? (costs.total_usd < 0.1 ? costs.total_usd.toFixed(3) : costs.total_usd.toFixed(2)) : '0.00'}{costs?.budget_usd != null ? ` / ${costs.budget_usd.toFixed(2)}` : ''}</button>}
+        {!locked && <button className="pill unlock-btn" title="Lock the editing and AI tools again" onClick={async () => {
+          try { await api.logout(); setLocked(true) } catch (e: any) { setToast('Could not lock: ' + e.message) }
+        }}>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2.2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg> Lock</button>}
       </div>
       <div className="panes" style={{ ['--left' as any]: widths.left + 'px', ['--right' as any]: widths.right + 'px' }}>
         <div className="pane left"><AssetPanel onOpen={open} /><div className="resizer r" onPointerDown={drag('left')} onDoubleClick={() => setWidths((w) => ({ ...w, left: 290 }))} title="Drag to resize" /></div>

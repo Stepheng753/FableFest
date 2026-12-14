@@ -25,12 +25,16 @@ def _proj(pid: str) -> dict:
 
 _OPEN_API = ("/api/health", "/api/auth/")
 
+# What a visitor without the password may read: enough to look around the projects. Chat and spend stay private,
+# and anything that is not a GET (edits, uploads, deletes, every AI call) needs the password.
+_PUBLIC_GET = re.compile(r"^/api/(providers|catalog|projects(/[^/]+(/(assets|asset-meta|previews|memory|workflow|history|files/.+|runs(/[^/]+)?))?)?)$")
+
 
 @app.middleware("http")
 async def _lock(request: Request, call_next):
-    """Everything under /api needs the shared password's session cookie (except health and the login endpoints)."""
+    """Viewing projects is open to everyone; changing anything or calling an AI needs the shared password's session cookie."""
     path = request.url.path
-    if auth.enabled() and path.startswith("/api") and request.method != "OPTIONS" and not path.startswith(_OPEN_API):
+    if auth.enabled() and path.startswith("/api") and request.method != "OPTIONS" and not path.startswith(_OPEN_API) and not (request.method == "GET" and _PUBLIC_GET.match(path)):
         if not auth.valid(request.cookies.get(auth.COOKIE)):
             return JSONResponse({"detail": "locked", "configured": auth.password() is not None}, status_code=401)
     return await call_next(request)

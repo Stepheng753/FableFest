@@ -1,4 +1,5 @@
 import Md from './Md'
+import { unlock } from './AccessGate'
 import { useEffect, useRef, useState } from 'react'
 import { api, fmtSize } from '../api'
 import { useStudio } from '../store'
@@ -12,7 +13,7 @@ const OPTIONS = [
 ]
 
 export default function ChatPanel() {
-  const { project, assets, context, toggleContext, reloadWorkflow, refreshAssets, refreshCosts, run, setToast, provider } = useStudio()
+  const { project, assets, context, toggleContext, reloadWorkflow, refreshAssets, refreshCosts, run, setToast, provider, locked, setLocked } = useStudio()
   const [msgs, setMsgs] = useState<ChatMsg[]>([])
   const [text, setText] = useState('')
   const histIdx = useRef(-1)   // which earlier message the Up arrow is showing (-1 = the draft being typed)
@@ -20,7 +21,7 @@ export default function ChatPanel() {
   const [busy, setBusy] = useState(false)
   const [drop, setDrop] = useState(false)
   const end = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (project) api.chatHistory(project.id).then(setMsgs).catch(() => {}) }, [project?.id])
+  useEffect(() => { if (project && !locked) api.chatHistory(project.id).then(setMsgs).catch(() => {}); else setMsgs([]) }, [project?.id, locked])
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }) }, [msgs, busy])
   if (!project) return null
 
@@ -36,6 +37,16 @@ export default function ChatPanel() {
     } catch (e: any) { setToast('Agent error: ' + e.message) }
     setBusy(false)
   }
+  if (locked) return (
+    <>
+      <div className="pane-head"><span className="name"><span style={{ color: '#a78bfa' }}>✦</span> Agent</span></div>
+      <div className="chat-locked">
+        <b>The AI tools are locked</b>
+        <p className="dim">You can browse the whole project. Unlock to chat with the agent, edit the workflow and render.</p>
+        <button className="pill accent" onClick={async () => { if (await unlock()) setLocked(false) }}>Unlock</button>
+      </div>
+    </>
+  )
   const imgs = assets.files.filter((f) => f.kind === 'image').length, vids = assets.files.filter((f) => f.kind === 'video').length
 
   return (

@@ -26,6 +26,8 @@ type S = {
   music: string
   costs: CostSummary | null
   toast: string
+  locked: boolean   // visitor without the password: look, don't touch
+  setLocked: (v: boolean) => void
   subgraphPath: string | null
   load: (id: string) => Promise<void>
   refreshAssets: () => Promise<void>
@@ -65,14 +67,22 @@ function pushHistory(g: Graph, coalesceMs = 700) {  // typing in a field = one u
 let poll: any
 /** save the workflow and keep the 'Saved · when' mark in the header up to date */
 function persistWorkflow(pid: string, body: any) {
+  if (useStudio.getState().locked) return Promise.resolve()   // a visitor's changes stay in their own browser
   useStudio.setState({ saveState: 'saving' })
   return api.saveWorkflow(pid, body).then(() => useStudio.setState({ saveState: 'saved', savedAt: Date.now() }), () => useStudio.setState({ saveState: 'error' }))
 }
 
 export const useStudio = create<S>((set, get) => ({
   project: null, assets: { folders: [], files: [] }, graph: { nodes: [], links: [], subgraphs: {} }, fields: [], inputs: {}, warnings: [],
-  workflowName: 'Workflow', hasApi: false, run: null, providers: [], provider: 'gemini', bound: '', context: [], toggleContext: (p) => set((st) => ({ context: st.context.includes(p) ? st.context.filter((x) => x !== p) : [...st.context, p] })), previews: {}, openPath: '', dismissRun: () => set({ run: null }), openAsset: (path) => set({ openPath: path }), meta: {}, stitch: true, music: '', costs: null, toast: '', subgraphPath: null,
+  workflowName: 'Workflow', hasApi: false, run: null, providers: [], provider: 'gemini', bound: '', context: [], toggleContext: (p) => set((st) => ({ context: st.context.includes(p) ? st.context.filter((x) => x !== p) : [...st.context, p] })), previews: {}, openPath: '', dismissRun: () => set({ run: null }), openAsset: (path) => set({ openPath: path }), meta: {}, stitch: true, music: '', costs: null, toast: '', subgraphPath: null, locked: true,
+  setLocked: (locked) => {
+    if (locked === get().locked) return
+    clearTimeout(saveTimer); set({ locked, costs: null, run: null })
+    const p = get().project
+    if (!locked && p) get().load(p.id)   // start again from the saved version, dropping anything moved while locked
+  },
   load: async (id) => {
+    try { set({ locked: !(await api.authStatus()).authed }) } catch { set({ locked: true }) }
     const [project, wf, prov] = await Promise.all([api.project(id), api.workflow(id), api.providers()])
     past = []; future = []; lastPush = 0
     set({ canUndo: false, canRedo: false, project, graph: wf.graph, fields: wf.fields, inputs: wf.inputs || {}, warnings: wf.warnings, workflowName: wf.name, hasApi: wf.has_api,
@@ -117,15 +127,15 @@ export const useStudio = create<S>((set, get) => ({
     const p = get().project
     if (p) { clearTimeout(saveTimer); useStudio.setState({ saveState: 'saving' }); saveTimer = setTimeout(() => persistWorkflow(p.id, { inputs, graph: get().graph }), 500) }
   },
-  setProvider: (provider) => { set({ provider }); const p = get().project; if (p) api.patchProject(p.id, { provider }) },
+  setProvider: (provider) => { set({ provider }); const p = get().project; if (p && !get().locked) api.patchProject(p.id, { provider }) },
   setBound: (bound) => set({ bound }),
   setStitch: (stitch) => set({ stitch }),
   setMusic: (music) => set({ music }),
-  refreshCosts: async () => { const p = get().project; if (!p) return; try { set({ costs: await api.costs(p.id) }) } catch { /* ignore */ } },
+  refreshCosts: async () => { const p = get().project; if (!p || get().locked) return; try { set({ costs: await api.costs(p.id) }) } catch { /* ignore */ } },
   setToast: (toast) => { set({ toast }); if (toast) setTimeout(() => get().toast === toast && set({ toast: '' }), 5000) },
   setSubgraph: (subgraphPath) => set({ subgraphPath }),
   startRun: async (approved = false, only?: string[]) => {
-    const { project, provider, inputs, graph, stitch, music, runOpts } = get(); if (!project) return
+    const { project, provider, inputs, graph, stitch, music, runOpts, locked } = get(); if (!project || locked) return
     await api.saveWorkflow(project.id, { graph, inputs })
     try {
       const run = await api.startRun(project.id, { provider, inputs, approved, stitch, music: music || undefined, only, regen: only ? undefined : runOpts })

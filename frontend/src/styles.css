@@ -588,3 +588,23 @@ g.edge-x:hover { color: var(--fg); }
 /* asset grid: as many columns as fit the pane, square tiles stacked cleanly (tiles never overlap or stagger) */
 .grid { grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); grid-auto-rows: max-content; align-content: start; align-items: start; flex: 1 1 auto; min-height: 0; }
 .thumb { width: 100%; aspect-ratio: 1 / 1; height: auto; flex: none; }
+
+/* view-only visitors: the workflow is readable, its AI buttons and fields are not usable */
+.studio.locked .cnode :is(input, textarea, select, .step, .shot-btn:not(.view-ok)) { pointer-events: none; opacity: .6; }
+.studio.locked :is(.row-x, .thumb-x) { display: none !important; }
+.unlock-btn { display: inline-flex; align-items: center; gap: 6px; }
+.chat-locked { padding: 24px 18px; text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+
+/* project switcher (landing and studio headers) */
+.proj { position: relative; flex: none; }
+.proj-btn { display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; border-radius: 8px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: inherit; font-weight: 600; font-size: 13px; cursor: pointer; }
+.proj-btn:hover, .proj-btn.on { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.proj-menu { position: absolute; top: calc(100% + 8px); left: 0; width: 320px; max-height: 60vh; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; z-index: 70; text-align: left; }
+.lp-nav .proj-menu { left: auto; right: 0; }
+.proj-note { padding: 10px; }
+.proj-row { display: flex; align-items: center; border-radius: 8px; border: 1px solid transparent; } .proj-row:hover { background: var(--hover); }
+.proj-row.here { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.proj-row .open { flex: 1; min-width: 0; display: flex; justify-content: space-between; gap: 10px; background: none; border: 0; padding: 9px 10px; text-align: left; color: inherit; cursor: pointer; }
+.proj-row .open b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } .proj-row .open .dim { flex: none; font-size: 11px; }
+.proj-row .del { opacity: 0; } .proj-row:hover .del { opacity: 1; } .proj-row .del:hover { color: var(--err); }
+.proj-new { border: 0; border-top: 1px solid var(--line); background: none; color: var(--accent); font-weight: 600; padding: 10px; text-align: left; cursor: pointer; }

@@ -10,7 +10,7 @@ export type Preview = AssetFile | null
 const FOLDERS = ['Audio', 'Characters', 'Episodes', 'Films', 'Scenes']
 
 export default function AssetPanel({ onOpen }: { onOpen: (f: AssetFile, keep?: boolean) => void }) {
-  const { project, assets, refreshAssets, setToast, meta } = useStudio()
+  const { project, assets, refreshAssets, setToast, meta, locked } = useStudio()
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const [folder, setFolder] = useState('')
@@ -25,7 +25,7 @@ export default function AssetPanel({ onOpen }: { onOpen: (f: AssetFile, keep?: b
   const [upMenu, setUpMenu] = useState(false)
   const upTarget = useRef('')
   const upload = async (files: FileList | File[], into = folder) => {
-    if (!files.length) return
+    if (!files.length || locked) return
     try { await api.upload(project.id, files, into); await refreshAssets(); setToast(`Uploaded ${files.length} file(s)`) } catch (e: any) { setToast(e.message) }
   }
 
@@ -77,7 +77,7 @@ export default function AssetPanel({ onOpen }: { onOpen: (f: AssetFile, keep?: b
     <>
       <div className="pane-head">
         <input className="filter" placeholder="Filter files" value={q} onChange={(e) => setQ(e.target.value)} />
-        <div style={{ position: 'relative' }}>
+        {!locked && <div style={{ position: 'relative' }}>
           <button className={'icon-btn' + (upMenu ? ' on' : '')} title="Upload files" aria-label="Upload files" onClick={() => setUpMenu(!upMenu)}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 15V4M7.5 8.5 12 4l4.5 4.5" /><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" /></svg>
           </button>
@@ -88,7 +88,7 @@ export default function AssetPanel({ onOpen }: { onOpen: (f: AssetFile, keep?: b
               {FOLDERS.map((f) => <button key={f} onClick={() => { upTarget.current = f; setUpMenu(false); fileInput.current?.click() }}>{f}</button>)}
             </div>
           )}
-        </div>
+        </div>}
         <input ref={fileInput} type="file" multiple hidden onChange={(e) => { if (e.target.files) upload(e.target.files, upTarget.current); e.target.value = '' }} />
       </div>
       <div className={'tree' + (over ? ' upload-drop' : '')}
@@ -105,15 +105,15 @@ export default function AssetPanel({ onOpen }: { onOpen: (f: AssetFile, keep?: b
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" /></svg></button>}
           </div>
         ))}
-        {assets.files.length === 0 && <div className="dim" style={{ padding: 14 }}>No files yet. Upload or drop files here, or ask the agent to generate some.</div>}
+        {assets.files.length === 0 && <div className="dim" style={{ padding: 14 }}>No files yet.</div>}
       </div>
       <div style={{ borderTop: '1px solid var(--line)', maxHeight: '46%', display: 'flex', flexDirection: 'column', minHeight: 140 }}>
         <div className="filters">
           {(['all', 'image', 'video', 'file'] as const).map((k) => <button key={k} className={'chip' + (kind === k ? ' on' : '')} onClick={() => setKind(k)}>{k === 'all' ? 'All' : k === 'image' ? 'Images' : k === 'video' ? 'Videos' : 'Files'}</button>)}
           <button className="chip" onClick={() => setSel(sel.size === grid.length ? new Set() : new Set(grid.map((g) => g.path)))}>Select all</button>
           <label className="dim" style={{ fontSize: 11 }}><input type="checkbox" checked={sub} onChange={(e) => setSub(e.target.checked)} /> Subfolders</label>
-          {(selVideos.length >= 2 || (selVideos.length === 1 && selMusic)) && <button className="chip on" disabled={stitching} onClick={stitchSel}>{stitching ? 'Stitching…' : `🎞 Stitch ${selVideos.length} video${selVideos.length > 1 ? 's' : ''}${selMusic ? ' + music' : ''}`}</button>}
-          {sel.size > 0 && <button className="chip" onClick={() => removeFiles([...sel])}>Delete {sel.size}</button>}
+          {!locked && (selVideos.length >= 2 || (selVideos.length === 1 && selMusic)) && <button className="chip on" disabled={stitching} onClick={stitchSel}>{stitching ? 'Stitching…' : `🎞 Stitch ${selVideos.length} video${selVideos.length > 1 ? 's' : ''}${selMusic ? ' + music' : ''}`}</button>}
+          {!locked && sel.size > 0 && <button className="chip" onClick={() => removeFiles([...sel])}>Delete {sel.size}</button>}
         </div>
         <div className="grid">
           {grid.map((f) => (

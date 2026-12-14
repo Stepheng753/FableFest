@@ -36,7 +36,7 @@ export default function AccessHost() {
     e.preventDefault()
     if (!pw || busy) return
     setBusy(true); setErr('')
-    try { await api.login(pw); close(true) } catch (x: any) { setErr(x.message); setPw(''); input.current?.focus() }
+    try { await api.login(pw); close(true); window.dispatchEvent(new Event('ff-unlocked')) } catch (x: any) { setErr(x.message); setPw(''); input.current?.focus() }
     setBusy(false)
   }
   return (
@@ -46,14 +46,14 @@ export default function AccessHost() {
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2.2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
         </div>
         <h2>Studio access</h2>
-        <p>Rendering uses paid AI credits, so the studio is behind a password. Enter it to continue.</p>
+        <p>Anyone can look around. Editing and the AI tools use paid credits, so they need the password.</p>
         {configured ? (
           <>
             <input ref={input} type="password" value={pw} placeholder="Password" autoComplete="current-password" onChange={(e) => setPw(e.target.value)} aria-label="Password" />
             {err && <div className="gate-err" role="alert">{err}</div>}
             <div className="gate-actions">
               <button type="button" className="pill" onClick={() => close(false)}>Not now</button>
-              <button type="submit" className="pill accent" disabled={!pw || busy}>{busy ? 'Checking…' : 'Enter the studio'}</button>
+              <button type="submit" className="pill accent" disabled={!pw || busy}>{busy ? 'Checking…' : 'Unlock'}</button>
             </div>
           </>
         ) : (

@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
 import { unlock } from '../components/AccessGate'
+import ProjectMenu from '../components/ProjectMenu'
 import ImportDialog from '../components/ImportDialog'
 import { THEMES, applyTheme, getTheme } from '../theme'
 import { SHOW_IMPORT } from '../features'
-import type { Project } from '../types'
 
 // the four acts of a production, each one a stage of the canvas
 const ACTS = [
@@ -37,22 +37,23 @@ const REEL = [
 
 export default function Landing() {
   const nav = useNavigate()
-  const [recent, setRecent] = useState<Project[]>([])
   const [authed, setAuthed] = useState(false)
   const [importing, setImporting] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [theme, setTheme] = useState(getTheme())
   const [lit, setLit] = useState(-1)
-  const [menu, setMenu] = useState(false)
   const [tc, setTc] = useState(0)
   const started = useRef(false)
 
-  const loadProjects = () => api.projects().then((p) => { setRecent(p); setAuthed(true) }).catch(() => setErr('Backend not reachable. Run ./scripts/system.sh --start'))
+  useEffect(() => {
+    const open = () => setAuthed(true)
+    window.addEventListener('ff-unlocked', open); return () => window.removeEventListener('ff-unlocked', open)
+  }, [])
   useEffect(() => {
     if (started.current) return
     started.current = true
-    api.authStatus().then((s) => { setAuthed(s.authed); if (s.authed) loadProjects() }).catch(() => setErr('Backend not reachable. Run ./scripts/system.sh --start'))
+    api.authStatus().then((s) => setAuthed(s.authed)).catch(() => setErr('Backend not reachable. Run ./scripts/system.sh --start'))
   }, [])
   // the pipeline lights up stage by stage on a loop; the timecode in the hero ticks like a camera
   useEffect(() => { const t = setInterval(() => setLit((x) => (x + 1) % 5), 1400); return () => clearInterval(t) }, [])
@@ -64,12 +65,7 @@ export default function Landing() {
     try { const p = await api.createProject('Untitled film'); nav(`/studio/${p.id}`) }
     catch (e: any) { setErr(e.message); setBusy(false) }
   }
-  const openProject = async (id: string) => { if (await unlock()) nav(`/studio/${id}`) }
-  const showProjects = async () => {
-    const next = !menu
-    setMenu(next)
-    if (next && !authed && (await unlock())) loadProjects()
-  }
+  const openProject = (id: string) => nav(`/studio/${id}`)
   const pick = (id: string) => { setTheme(id); applyTheme(id) }
   const frames = String(tc % 24).padStart(2, '0'), secs = String(Math.floor(tc / 12.5) % 60).padStart(2, '0'), mins = String(Math.floor(tc / 750) % 60).padStart(2, '0')
 
@@ -79,25 +75,7 @@ export default function Landing() {
         <div className="logo"><ClapIcon /><span>Fable<b>Fest</b></span></div>
         <span className="sp" />
         <a href="#reel">The reel</a><a href="#acts">Four acts</a><a href="#chair">Director's chair</a>
-        <div className="lp-proj">
-          <button className={'pill' + (menu ? ' on' : '')} onClick={showProjects} aria-expanded={menu}>Projects{authed && recent.length ? ` (${recent.length})` : ''} <span style={{ fontSize: 9 }}>▾</span></button>
-          {menu && <div className="ctx-overlay" onClick={() => setMenu(false)} />}
-          {menu && (
-            <div className="lp-menu panel-float">
-              {!authed && <div className="dim" style={{ padding: 10 }}>Enter the studio password to see your projects.</div>}
-              {authed && recent.length === 0 && <div className="dim" style={{ padding: 10 }}>No projects yet. Start a film to create one.</div>}
-              {authed && recent.map((p) => (
-                <div key={p.id} className="lp-prow">
-                  <button className="open" onClick={() => openProject(p.id)}><b>{p.name}</b><span className="dim">{p.file_count} files</span></button>
-                  <button className="icon-btn del" title="Delete project" aria-label={`Delete ${p.name}`} onClick={async () => {
-                    if (!window.confirm(`Delete “${p.name}” and all of its files? This cannot be undone.`)) return
-                    try { await api.deleteProject(p.id); setRecent((r) => r.filter((x) => x.id !== p.id)) } catch (e: any) { setErr(e.message) }
-                  }}>✕</button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <ProjectMenu canEdit={authed} onError={setErr} />
         <select className="sel-sm" value={theme} aria-label="Theme" title="Theme" onChange={(e) => pick(e.target.value)}>{THEMES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}</select>
         <button className="pill accent" disabled={busy} onClick={create}>Start a film</button>
       </nav>
