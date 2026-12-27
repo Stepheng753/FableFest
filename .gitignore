@@ -1,7 +1,18 @@
+# Credentials: everything under config/ is ignored except the non-secret files and examples.
 config/*.json
+!config/app.json
+!config/pricing.json
+config/credentials/
+
+# Never commit .env files (this project does not use them).
+.env
+.env.*
+*.env
+
 backend/data/
 backend/.venv/
 __pycache__/
+.pytest_cache/
 node_modules/
 frontend/dist/
 tmp/

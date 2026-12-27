@@ -58,7 +58,7 @@ export default function AccessHost() {
           </>
         ) : (
           <>
-            <div className="gate-err">No password has been set yet. The owner sets one in <code>config/access.json</code>.</div>
+            <div className="gate-err">No password has been set yet. The owner sets one in <code>config/credentials/access.json</code>.</div>
             <div className="gate-actions"><button type="button" className="pill" onClick={() => close(false)}>Close</button></div>
           </>
         )}

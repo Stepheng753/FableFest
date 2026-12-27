@@ -1,7 +1,5 @@
 name: Deploy FableFest to home server
 
-# Source of truth for the deploy workflow. GitHub only runs workflows from
-# .github/workflows/, which holds a copy of this file (kept in sync by scripts/sync-infra.sh).
 on:
   push:
     branches: [ main ]
@@ -14,18 +12,19 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Frontend tests and build
+        run: |
+          cd frontend
+          npm ci
+          npm test
+          npm run build
       - name: Backend tests
         run: |
           cd backend
           pip install -r requirements.txt
           python -m pytest -q tests
-      - uses: actions/setup-node@v4
-        with: { node-version: '22' }
-      - name: Frontend build
-        run: |
-          cd frontend
-          npm ci
-          npm run build
 
   deploy:
     needs: test
@@ -44,9 +43,9 @@ jobs:
           host: ${{ secrets.SERVER_IP }}
           username: flash-server
           key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script_stop: true
           script: |
-            set -e
             cd /home/flash-server/Development/FableFest
             git checkout -q main
             git pull --ff-only origin main
-            docker compose up -d --build --wait
+            ./scripts/system.sh --start

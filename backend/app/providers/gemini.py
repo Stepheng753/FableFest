@@ -1,7 +1,7 @@
 """Gemini provider: Nano Banana 3 (images), Gemini Omni (video + native audio), Lyria (music).
 
 Uses the Gemini Interactions API (POST /v1beta/interactions) for images and video, and
-models/{id}:generateContent for music. Reads the key from config/llm.json (or LLM_API_KEY);
+models/{id}:generateContent for music. Reads the key from config/credentials/llm.json;
 the key is only ever sent to Google as the x-goog-api-key header and is never logged.
 """
 from __future__ import annotations
@@ -45,7 +45,7 @@ class GeminiProvider(Provider):
     # -------------------------------------------------------------- plumbing
     def available(self):
         if is_placeholder(self.key):
-            return False, "No Gemini API key in config/llm.json"
+            return False, "No Gemini API key in config/credentials/llm.json"
         return True, ""
 
     def _post(self, path: str, body: dict, timeout: float = 600) -> dict:

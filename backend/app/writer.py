@@ -50,7 +50,7 @@ def write(pid: str, mode: str, instruction: str, graph: dict | None = None, node
         raise ProviderError(f"Unknown writer mode '{mode}'.")
     cfg = llm_config()
     if is_placeholder(cfg.get("api_key")) or cfg.get("provider", "gemini") != "gemini":
-        raise ProviderError("The AI Writer needs a Gemini key in config/llm.json.")
+        raise ProviderError("The AI Writer needs a Gemini key in config/credentials/llm.json.")
     graph = graph or storage.get_graph(pid)
     if not instruction.strip() and mode != "script":
         instruction = "Write it from the script and project context."

@@ -4,10 +4,11 @@
 **/dist
 **/.venv
 **/__pycache__
+**/.pytest_cache
 **/.env*
+**/*.env
 **/*.db*
 **/keys
 backend/data
-backend/config/credentials
-backend/config/app.json
 config
+tmp

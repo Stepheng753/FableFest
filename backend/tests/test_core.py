@@ -1,9 +1,9 @@
-import json, os, tempfile, time
-os.environ["FABLEFEST_DATA"] = tempfile.mkdtemp()
+import json, os, time
 os.environ["FABLEFEST_AUTH"] = "off"      # the shared-password lock has its own test below
 os.environ["FABLEFEST_ALLOW_MOCK"] = "1"  # mock exists only for hermetic tests; the API/UI never offer it
 from fastapi.testclient import TestClient
 from app import workflows
+from app.config import CONFIG_DIR
 from app.main import app
 from app import agent as _agent
 
@@ -591,10 +591,14 @@ def test_run_options_regenerate_and_stop(monkeypatch):
         runner._prepare(pid, {"id": "a4", "log": [], "warnings": [], "regen": {"text": True}}, P())
 
 
+def _set_password(pw):
+    (CONFIG_DIR / "credentials" / "access.json").write_text(json.dumps({"password": pw}))
+
+
 def test_shared_password_locks_the_api(monkeypatch):
     from app import auth
     monkeypatch.setenv("FABLEFEST_AUTH", "on")
-    monkeypatch.setenv("FABLEFEST_PASSWORD", "open-sesame")
+    _set_password("open-sesame")
     anon = TestClient(app)
     assert anon.get("/api/health").status_code == 200                       # health stays open
     assert anon.get("/api/costs").status_code == 401                      # spend is private
@@ -607,13 +611,12 @@ def test_shared_password_locks_the_api(monkeypatch):
     assert anon.get("/api/auth/status").json()["authed"] is True
     forged = TestClient(app, cookies={auth.COOKIE: "1.deadbeef"})
     assert forged.get("/api/costs").status_code == 401                    # a made-up cookie does not work
-    monkeypatch.setenv("FABLEFEST_PASSWORD", "changed")
+    _set_password("changed")
     assert anon.get("/api/costs").status_code == 401                      # changing the password signs everyone out
     for _ in range(5):
         TestClient(app).post("/api/auth/login", json={"password": "bad"})
     assert TestClient(app).post("/api/auth/login", json={"password": "changed"}).status_code == 429   # lockout after repeated failures
     auth._fails.clear()
-    monkeypatch.delenv("FABLEFEST_PASSWORD")
     monkeypatch.setattr(auth, "load_json", lambda n: {})
     assert TestClient(app).get("/api/costs").status_code == 401           # no password set: closed, not open
     assert TestClient(app).post("/api/auth/login", json={"password": "x"}).status_code == 503
@@ -622,7 +625,7 @@ def test_shared_password_locks_the_api(monkeypatch):
 def test_visitors_can_view_projects_but_not_change_them_or_use_ai(monkeypatch):
     pid = TestClient(app).post("/api/projects", json={"name": "Public"}).json()["id"]
     monkeypatch.setenv("FABLEFEST_AUTH", "on")
-    monkeypatch.setenv("FABLEFEST_PASSWORD", "open-sesame")
+    _set_password("open-sesame")
     anon = TestClient(app)
     for path in ("", "/assets", "/asset-meta", "/previews", "/memory", "/workflow", "/history", "/runs"):
         assert anon.get(f"/api/projects/{pid}{path}").status_code == 200, path

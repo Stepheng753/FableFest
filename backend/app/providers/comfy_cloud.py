@@ -1,6 +1,6 @@
 """Comfy Cloud / ComfyUI HTTP provider. Same API shape for cloud and a local server.
 
-Endpoint paths and the auth header come from config/comfyui.json; nothing about alternative
+Endpoint paths and the auth header come from config/credentials/comfyui.json; nothing about alternative
 APIs (e.g. /api/v2/jobs) is assumed. API keys are never logged or returned to the frontend.
 """
 from __future__ import annotations
@@ -47,14 +47,14 @@ class ComfyHTTPProvider(Provider):
             if _looks_like_credit_problem(r.status_code, r.text):
                 raise CreditError("Comfy Cloud reports no credits / billing problem. Falling back to the mock provider.")
             if r.status_code in (401, 403):
-                raise ProviderError("Comfy Cloud rejected the API key (check config/comfyui.json).")
+                raise ProviderError("Comfy Cloud rejected the API key (check config/credentials/comfyui.json).")
             raise ProviderError(f"Comfy Cloud error {r.status_code}: {r.text[:200]}")
         return r
 
     # -- interface
     def available(self):
         if is_placeholder(self.cfg.get("api_key")):
-            return False, "No API key in config/comfyui.json"
+            return False, "No API key in config/credentials/comfyui.json"
         return True, ""
 
     def upload(self, filename: str, data: bytes) -> str:

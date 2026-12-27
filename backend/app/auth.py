@@ -1,16 +1,15 @@
 """One shared password that locks the whole API, so only people you give it to can spend your AI credits.
-The password comes from config/access.json or the FABLEFEST_PASSWORD env var; it is never sent to the browser or logged.
+The password comes from config/credentials/access.json; it is never sent to the browser or logged.
 A correct password sets a signed, HTTP-only cookie. Changing the password signs everyone out."""
 from __future__ import annotations
 
 import hashlib
 import hmac
 import os
-import secrets
 import threading
 import time
 
-from .config import DATA_DIR, is_placeholder, load_json
+from .config import is_placeholder, load_json, session_secret
 
 COOKIE = "ff_session"
 TTL = 30 * 86400
@@ -23,23 +22,15 @@ def enabled() -> bool:
 
 
 def password() -> str | None:
-    pw = os.environ.get("FABLEFEST_PASSWORD") or load_json("access.json").get("password")
+    pw = load_json("credentials/access.json").get("password")
     return None if is_placeholder(pw) else str(pw)
 
 
 def _secret() -> bytes:
-    f = DATA_DIR / ".auth_secret"
-    try:
-        return bytes.fromhex(f.read_text().strip())
-    except (OSError, ValueError):
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
-        s = secrets.token_hex(32)
-        f.write_text(s)
-        try:
-            f.chmod(0o600)
-        except OSError:
-            pass
-        return bytes.fromhex(s)
+    key = session_secret()
+    if key is None:
+        raise RuntimeError("config/credentials/session.json is missing or invalid")
+    return key
 
 
 def _sig(ts: str, pw: str) -> str:

@@ -3,8 +3,8 @@ name: fablefest
 services:
   api:
     build:
-      context: .
-      dockerfile: api.Dockerfile
+      context: ..
+      dockerfile: infra/api.Dockerfile
     container_name: fablefest-api
     restart: unless-stopped
     user: "1000:1000"
@@ -12,8 +12,8 @@ services:
       HOME: /tmp
       TZ: America/Los_Angeles
     volumes:
-      - ./config:/srv/config
-      - ./backend/data:/srv/backend/data
+      - ../config:/srv/config:ro   # credentials are only read; session.json is generated on the host by scripts/system.sh
+      - ../backend/data:/srv/backend/data
     labels:
       - traefik.enable=true
       - traefik.http.routers.fablefest-api.rule=Host(`fablefest.stepheng753.com`) && (PathPrefix(`/api/`))
@@ -28,8 +28,8 @@ services:
 
   web:
     build:
-      context: .
-      dockerfile: web.Dockerfile
+      context: ..
+      dockerfile: infra/web.Dockerfile
     container_name: fablefest-web
     restart: unless-stopped
     labels:

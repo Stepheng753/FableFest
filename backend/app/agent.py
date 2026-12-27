@@ -445,7 +445,7 @@ def _scripted(text: str, tools: Tools) -> str:
         return f"The project has {len(a['files'])} files in {len(a['folders'])} folders."
     if "image" in low:
         return "Image generation needs an image provider (not wired in this POC). Upload images in the asset manager, or add a Load Image node."
-    return ("(Offline agent: add a Gemini key to config/llm.json for open-ended chat.) Try: 'make a 5-shot microdrama about a haunted noodle shop', 'write a script', or 'run'.")
+    return ("(Offline agent: add a Gemini key to config/credentials/llm.json for open-ended chat.) Try: 'make a 5-shot microdrama about a haunted noodle shop', 'write a script', or 'run'.")
 
 
 def _summarize(actions: list[dict]) -> str:

@@ -2,17 +2,30 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import os
 import re
+from contextlib import asynccontextmanager
 
 from fastapi import Body, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
 from . import agent, auth, costs, runner, scriptlib, storage, stitch, workflows
-from .config import app_config
+from .config import app_config, startup_problems
 from .providers import CreditError, ProviderError, provider_list
 
-app = FastAPI(title="FableFest API")
+@asynccontextmanager
+async def _lifespan(_: FastAPI):
+    # FABLEFEST_STARTUP_CHECKS=off is for tests only
+    if os.environ.get("FABLEFEST_STARTUP_CHECKS", "on").lower() != "off":
+        problems = startup_problems()
+        if problems:
+            raise RuntimeError("FableFest will not start: " + "; ".join(problems))
+    yield
+
+
+app = FastAPI(title="FableFest API", lifespan=_lifespan, docs_url="/api/docs", redoc_url="/api/redoc",
+              openapi_url="/api/openapi.json", swagger_ui_oauth2_redirect_url="/api/docs/oauth2-redirect")
 app.add_middleware(CORSMiddleware, allow_origins=app_config()["cors_origins"], allow_methods=["*"], allow_headers=["*"])
 
 
@@ -54,7 +67,7 @@ def auth_login(request: Request, body: dict = Body(...)):
     if wait:
         raise HTTPException(429, f"Too many wrong passwords. Try again in {wait} seconds.")
     if auth.password() is None:
-        raise HTTPException(503, "No password is set yet. The owner needs to set one in config/access.json.")
+        raise HTTPException(503, "No password is set yet. The owner needs to set one in config/credentials/access.json.")
     if not auth.attempt(ip, str(body.get("password") or "")):
         raise HTTPException(401, "That password is not right.")
     resp = JSONResponse({"ok": True})
