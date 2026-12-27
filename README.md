@@ -42,7 +42,7 @@ cd backend && .venv/bin/python -m pytest -q tests
 ```
 
 ## Deploy (fablefest.stepheng753.com)
-`infra/deploy.yml` (copied to `.github/workflows/deploy.yml` by `scripts/sync-infra.sh`) runs tests, joins Tailscale, SSHes in, pulls, builds, restarts `fablefest.service`, and health-checks. Same secrets as FlashServer: `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `SERVER_IP`, `SSH_PRIVATE_KEY`.
-One-time server steps: clone the repo to `/home/flash-server/Development/FableFest`, run `infra/server/setup.sh`, copy `config/*.json` there (use `config/credential_examples/` as templates; not in git), add the DNS record, and allow passwordless sudo for the two systemctl commands. TLS is assumed to be handled by your existing proxy/tunnel.
+`infra/deploy.yml` (copied to `.github/workflows/deploy.yml` by `scripts/sync-infra.sh`) runs tests, joins Tailscale, SSHes in, pulls and runs `docker compose up -d --build --wait`. Secrets: `TS_OAUTH_CLIENT_ID`, `TS_OAUTH_SECRET`, `SERVER_IP`, `SSH_PRIVATE_KEY`.
+One-time server steps: clone to `/home/flash-server/Development/FableFest`, copy `config/*.json` there (templates in `config/credential_examples/`, not in git), run `docker compose up -d --build`. Traefik (in the `Services` repo) handles HTTPS and routing.
 
 See `docs/ui-reference.md` for the design reference and [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) for a guided first film.

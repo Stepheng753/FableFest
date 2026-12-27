@@ -47,40 +47,6 @@ jobs:
           script: |
             set -e
             cd /home/flash-server/Development/FableFest
-
-            # a deploy over SSH does not load your shell profile, so pick up the newer Node the same way an interactive login does
-            export NVM_DIR="$HOME/.nvm"
-            [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh" && (nvm use 22 >/dev/null 2>&1 || nvm use default >/dev/null 2>&1) || true
-            echo "Node: $(node -v)"
-            if [ "$(node -p 'process.versions.node.split(".")[0]')" -lt 20 ]; then
-              echo "ERROR: the frontend needs Node 20.19+ or 22, but this shell has $(node -v). Install Node 22 (e.g. nvm install 22) as flash-server." >&2
-              exit 1
-            fi
-
-            echo "Pulling latest code..."
-            git pull origin main
-
-            echo "Installing backend dependencies..."
-            [ -d backend/.venv ] || python3 -m venv backend/.venv
-            backend/.venv/bin/pip install --upgrade pip
-            backend/.venv/bin/pip install -r backend/requirements.txt
-
-            echo "Building frontend..."
-            (cd frontend && npm ci && npm run build)
-
-            echo "Restarting service..."
-            sudo systemctl restart fablefest.service
-            sudo systemctl reload nginx
-
-            echo "Verifying health..."
-            for i in $(seq 1 20); do   # the API takes a few seconds to import and start; wait up to ~40s
-              curl -fsS http://127.0.0.1:8000/api/health >/dev/null 2>&1 && break
-              sleep 2
-            done
-            if systemctl is-active --quiet fablefest.service && curl -fsS http://127.0.0.1:8000/api/health >/dev/null; then
-              echo "SUCCESS: fablefest.service is active and healthy."
-            else
-              echo "ERROR: fablefest.service failed to restart!" >&2
-              systemctl status fablefest.service --no-pager || true
-              exit 1
-            fi
+            git checkout -q main
+            git pull --ff-only origin main
+            docker compose up -d --build --wait

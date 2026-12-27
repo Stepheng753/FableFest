@@ -1,0 +1,49 @@
+name: fablefest
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: api.Dockerfile
+    container_name: fablefest-api
+    restart: unless-stopped
+    user: "1000:1000"
+    environment:
+      HOME: /tmp
+      TZ: America/Los_Angeles
+    volumes:
+      - ./config:/srv/config
+      - ./backend/data:/srv/backend/data
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.fablefest-api.rule=Host(`fablefest.stepheng753.com`) && (PathPrefix(`/api/`))
+      - traefik.http.routers.fablefest-api.entrypoints=websecure
+      - traefik.http.services.fablefest-api.loadbalancer.server.port=8000
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 30s
+      start_period: 40s
+      start_interval: 2s
+    networks: [proxy]
+
+  web:
+    build:
+      context: .
+      dockerfile: web.Dockerfile
+    container_name: fablefest-web
+    restart: unless-stopped
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.fablefest.rule=Host(`fablefest.stepheng753.com`)
+      - traefik.http.routers.fablefest.entrypoints=websecure
+      - traefik.http.services.fablefest.loadbalancer.server.port=80
+    healthcheck:
+      test: ["CMD", "wget", "-qO/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      start_period: 40s
+      start_interval: 2s
+    networks: [proxy]
+
+networks:
+  proxy:
+    external: true
